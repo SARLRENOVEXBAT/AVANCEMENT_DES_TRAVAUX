@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -119,6 +120,20 @@ body.dash .proj{display:none}
 .row .pc{font-weight:800;font-size:.76rem;color:var(--navy);text-align:right}
 .lg{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:.72rem;color:var(--mut);font-weight:700}
 .lg span{display:flex;align-items:center;gap:6px}
+.mini{grid-template-columns:repeat(3,1fr)!important}
+.mini .k strong{font-size:1.05rem!important}
+.mini .k small{font-size:.62rem}
+.k.full{grid-column:1/-1}
+.actions{display:grid;gap:8px}
+.btn{border:1.5px solid var(--blue);background:#fff;color:var(--blue);border-radius:12px;padding:13px 14px;font:inherit;font-weight:800;font-size:.85rem;cursor:pointer;text-align:left}
+.btn:active{transform:scale(.98)}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:var(--navy)}
+.btn.warn{border-color:#c0392b;color:#c0392b}
+.note{font-size:.78rem;color:var(--mut);line-height:1.4;margin:0 0 10px}
+.note.small{margin:10px 0 0;font-size:.72rem}
+.msg{font-size:.8rem;line-height:1.45;margin:10px 0 0;color:var(--navy);white-space:pre-line;background:#eef3fb;border-radius:10px;padding:10px 12px}
+.msg:empty{display:none}
+.msg.err{color:#a12a1d;background:#fdeceb}
 footer{text-align:center;color:var(--mut);font-size:.72rem;padding:22px 14px 6px}
 @media(min-width:700px){.grid{grid-template-columns:1fr 1fr}.name{font-size:.92rem}}
 </style>
@@ -230,35 +245,54 @@ const LOTS = [
 
 <script>
 const $ = s => document.querySelector(s);
-const ur = {};                 // clé -> unités réalisées
-const selIdx = LOTS.map(()=>0); // sous-lot choisi dans chaque lot
-let current = -1, lastLot = 0, sentAt = null;  // current = -1 : tableau de bord
-const key = (li,it) => li+"|"+it[0]+"|"+it[1];
-const pad = n => String(n).padStart(2,"0");
+const STORE_KEY = "rb_avancement_v1";
+let base = {};   // unités réalisées ANTÉRIEURES (cumul du fichier de référence)
+let ur   = {};   // NOUVELLES unités réalisées (période en cours)
+let ref  = null; // {name, at} fichier de référence importé
+const selIdx = LOTS.map(()=>0);
+let current = -1, lastLot = 0, sentAt = null;   // current = -1 : tableau de bord
+
+const key  = it => it[0]+"|"+it[1];
+const pad  = n => String(n).padStart(2,"0");
 const fmtDate = d => pad(d.getDate())+"/"+pad(d.getMonth()+1)+"/"+d.getFullYear()+" à "+pad(d.getHours())+":"+pad(d.getMinutes());
-const int = n => String(Math.round(n));
-const num = n => (Math.round(n*100)/100).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2}).replace(/[\u202f\u00a0]/g," ");
-const qr  = (it,u) => it[3]/it[4]*u;          // quantité réalisée
-const rar = (it,u) => Math.max(0, it[3]-qr(it,u)); // reste à réaliser
-const getU = (li,it) => ur[key(li,it)]||0;
-function setU(li,it,v){
-  v = Math.max(0, Math.min(it[4], Math.floor(Number(v))||0));
-  if(v>0) ur[key(li,it)]=v; else delete ur[key(li,it)];
+const int  = n => String(Math.round(n));
+const num  = n => (Math.round(n*100)/100).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2}).replace(/[\u202f\u00a0]/g," ");
+const fmtPct = p => (Math.round(p*10)/10).toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:1})+" %";
+const getB = it => base[key(it)]||0;
+const getU = it => ur[key(it)]||0;
+const qr   = (it,u) => it[3]/it[4]*u;                 // quantité réalisée
+const rar  = (it,u) => Math.max(0, it[3]-qr(it,u));   // reste à réaliser
+function setU(it,v){
+  const mx = Math.max(0, it[4]-getB(it));
+  v = Math.max(0, Math.min(mx, Math.floor(Number(v))||0));
+  if(v>0) ur[key(it)]=v; else delete ur[key(it)];
 }
+
+/* ---------- Sauvegarde automatique sur l'appareil ---------- */
+function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify({base,ur,ref,sentAt:sentAt?sentAt.getTime():null})); }catch(e){} }
+function load(){
+  try{
+    const s = JSON.parse(localStorage.getItem(STORE_KEY)||"null"); if(!s) return;
+    base = s.base||{}; ur = s.ur||{}; ref = s.ref||null; sentAt = s.sentAt?new Date(s.sentAt):null;
+  }catch(e){}
+}
+
 $("#proj").textContent = "PROJET : " + PROJECT;
 $("#ttl").textContent = "Avancement des travaux : " + SUBTITLE;
 
+/* ---------- Onglets et lots ---------- */
 function renderTabs(){
   $("#tabs").innerHTML = `<button class="tab back" data-i="-1" role="tab">◀ Tableau de bord</button>` + LOTS.map((l,i)=>{
-    const c = l.items.filter(it=>getU(i,it)>0).length;
+    const c = l.items.filter(it=>getU(it)>0).length;
     return `<button class="tab ${i===current?"active":""}" data-i="${i}" role="tab">${l.name}${c?`<span class="badge">${c}</span>`:""}</button>`;
   }).join("");
 }
-function renderLot(keepFocus){
-  const l = LOTS[current], it = l.items[selIdx[current]], u = getU(current,it);
-  const opts = l.items.map((x,j)=>`<option value="${j}" ${j===selIdx[current]?"selected":""}>${getU(current,x)>0?"✓ ":""}${x[0]} — ${x[1]} (${x[2]})</option>`).join("");
-  const ctl = u>0
-    ? `<div class="step"><button class="minus" data-a="-" aria-label="Diminuer">−</button><input id="uin" type="number" inputmode="numeric" min="0" max="${it[4]}" value="${u}" aria-label="Unités réalisées"><button class="plus" data-a="+" ${u>=it[4]?"disabled":""} aria-label="Augmenter">+</button></div>`
+function renderLot(){
+  const l = LOTS[current], it = l.items[selIdx[current]];
+  const b = getB(it), u = getU(it), c = b+u, mx = Math.max(0,it[4]-b);
+  const opts = l.items.map((x,j)=>`<option value="${j}" ${j===selIdx[current]?"selected":""}>${getU(x)>0?"✓ ":(getB(x)>0?"• ":"")}${x[0]} — ${x[1]} (${x[2]})</option>`).join("");
+  const ctl = mx===0 ? `<span class="unit">COMPLET</span>`
+    : u>0 ? `<div class="step"><button class="minus" data-a="-" aria-label="Diminuer">−</button><input id="uin" type="number" inputmode="numeric" min="0" max="${mx}" value="${u}" aria-label="Nouvelles unités réalisées"><button class="plus" data-a="+" ${u>=mx?"disabled":""} aria-label="Augmenter">+</button></div>`
     : `<button class="add" data-a="+" aria-label="Ajouter">+</button>`;
   $("#content").innerHTML = `
     <div class="lot-title">LOT ${l.name}</div>
@@ -267,14 +301,17 @@ function renderLot(keepFocus){
     <div class="g2">
       <div class="k"><small>Quantité du marché</small><strong>${num(it[3])}</strong></div>
       <div class="k"><small>Nombre d'unités</small><strong>${int(it[4])}<em>${it[2]}</em></strong></div>
-      <div class="k wide ${u>0?"on":""}"><div><small>Unités réalisées</small><strong>${u}<em>${it[2]}</em></strong></div>${ctl}</div>
-      <div class="k hl"><small>Quantité réalisée</small><strong>${num(qr(it,u))}</strong></div>
-      <div class="k rar"><small>Reste à réaliser</small><strong>${num(rar(it,u))}</strong></div>
+      <div class="k"><small>Unités antérieures</small><strong>${b}<em>${it[2]}</em></strong></div>
+      <div class="k"><small>Quantité antérieure</small><strong>${num(qr(it,b))}</strong></div>
+      <div class="k wide ${u>0?"on":""}"><div><small>Unités réalisées (nouvelles)</small><strong>${u}<em>${it[2]}</em></strong></div>${ctl}</div>
+      <div class="k"><small>Cumul unités</small><strong>${c}<em>${it[2]}</em></strong></div>
+      <div class="k hl"><small>Quantité réalisée (cumul)</small><strong>${num(qr(it,c))}</strong></div>
+      <div class="k rar full"><small>Reste à réaliser</small><strong>${num(rar(it,c))}</strong></div>
     </div>`;
 }
 function selected(){
   const out=[];
-  LOTS.forEach((l,i)=>{ const rows=l.items.filter(it=>getU(i,it)>0).map(it=>({it,u:getU(i,it)})); if(rows.length) out.push({lot:l,rows}); });
+  LOTS.forEach(l=>{ const rows=l.items.filter(it=>getU(it)>0).map(it=>({it,u:getU(it),b:getB(it)})); if(rows.length) out.push({lot:l,rows}); });
   return out;
 }
 function refreshBar(){
@@ -283,19 +320,22 @@ function refreshBar(){
   $("#lbl").textContent = n===0 ? "Aucun sous-lot saisi" : n+" sous-lot"+(n>1?"s":"")+" saisi"+(n>1?"s":"");
   $("#sendBar").disabled = $("#sendSheet").disabled = n===0;
 }
-function refresh(){ renderTabs(); if(current>=0) renderLot(); updateView(); updateDash(); refreshBar(); if($("#sheet").classList.contains("open")) renderRecap(); }
+function refresh(){ renderTabs(); if(current>=0) renderLot(); updateView(); updateDash(); refreshBar(); if($("#sheet").classList.contains("open")) renderRecap(); save(); }
 function renderRecap(){
   const sel = selected();
-  $("#recap").innerHTML = sel.length ? sel.map(g=>`<div class="rl">LOT ${g.lot.name}</div>`+g.rows.map(r=>`<div class="ri"><span>${r.it[0]} — ${r.it[1]}<br><small style="color:var(--mut)">Marché ${num(r.it[3])} · ${r.u}/${int(r.it[4])} ${r.it[2]} · RAR ${num(rar(r.it,r.u))}</small></span><span>${num(qr(r.it,r.u))}</span></div>`).join("")).join("") : `<div class="empty">Aucun sous-lot saisi.</div>`;
+  $("#recap").innerHTML = sel.length ? sel.map(g=>`<div class="rl">LOT ${g.lot.name}</div>`+g.rows.map(r=>`<div class="ri"><span>${r.it[0]} — ${r.it[1]}<br><small style="color:var(--mut)">+${r.u} ${r.it[2]} · cumul ${r.b+r.u}/${int(r.it[4])} · RAR ${num(rar(r.it,r.b+r.u))}</small></span><span>${num(qr(r.it,r.b+r.u))}</span></div>`).join("")).join("") : `<div class="empty">Aucun sous-lot saisi.</div>`;
 }
+
+/* ---------- Message WhatsApp ---------- */
 function message(){
   let m = `*${COMPANY}*\nAVANCEMENT DES TRAVAUX : ${SUBTITLE} — ${fmtDate(sentAt)}\nPROJET : ${PROJECT}\n`;
+  if(ref) m += `Référence : ${ref.name}\n`;
   selected().forEach(g=>{
     m += `\n*LOT ${g.lot.name}*\n`;
-    m += `N° | Désignation | Unité | Qté marché | Nb unités | Unités réalisées | Qté réalisée | Reste à réaliser\n`;
+    m += `N° | Désignation | Unité | Qté marché | Nb unités | Unités antérieures | Nouvelles unités | Cumul unités | Qté réalisée (cumul) | Reste à réaliser\n`;
     g.rows.forEach(r=>{
-      const it=r.it;
-      m += `${it[0]} | ${it[1]} | ${it[2]} | ${num(it[3])} | ${int(it[4])} | ${r.u} | ${num(qr(it,r.u))} | ${num(rar(it,r.u))}\n`;
+      const it=r.it, c=r.b+r.u;
+      m += `${it[0]} | ${it[1]} | ${it[2]} | ${num(it[3])} | ${int(it[4])} | ${r.b} | ${r.u} | ${c} | ${num(qr(it,c))} | ${num(rar(it,c))}\n`;
     });
   });
   return m;
@@ -304,40 +344,191 @@ function send(){
   if(!selected().length) return;
   sentAt = new Date();
   $("#sentDate").textContent = fmtDate(sentAt);
+  save();
   window.open("https://wa.me/"+WHATSAPP_NUMBER+"?text="+encodeURIComponent(message()),"_blank");
 }
-function openSheet(){ renderRecap(); $("#sheet").classList.add("open"); $("#bg").classList.add("open"); }
-function closeSheet(){ $("#sheet").classList.remove("open"); $("#bg").classList.remove("open"); }
 
-$("#tabs").addEventListener("click",e=>{ const b=e.target.closest(".tab"); if(!b) return; current=+b.dataset.i; if(current>=0) lastLot=current; refresh(); window.scrollTo(0,0); const act=$(".tab.active"); if(act&&act.scrollIntoView) act.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"}); });
-$("#content").addEventListener("change",e=>{
-  if(e.target.id==="sel"){ selIdx[current]=+e.target.value; renderLot(); }
-  else if(e.target.id==="uin"){ setU(current,LOTS[current].items[selIdx[current]],e.target.value); refresh(); }
-});
-$("#content").addEventListener("click",e=>{
-  const b=e.target.closest("button[data-a]"); if(!b) return;
-  const it=LOTS[current].items[selIdx[current]], u=getU(current,it);
-  setU(current,it,b.dataset.a==="+"?u+1:u-1); refresh();
-});
-$("#openCart").onclick=openSheet; $("#closeSheet").onclick=closeSheet; $("#bg").onclick=closeSheet;
-$("#clear").onclick=()=>{ if(confirm("Vider tout le récapitulatif ?")){ for(const k in ur) delete ur[k]; refresh(); } };
-$("#sendBar").onclick=send; $("#sendSheet").onclick=send;
+/* ---------- Export Excel (.xlsx) sans bibliothèque ---------- */
+const crcT = (()=>{ const t=[]; for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();
+const crc32 = u => { let c=0xFFFFFFFF; for(let i=0;i<u.length;i++) c = crcT[(c^u[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; };
+function zipFiles(files){
+  const enc = new TextEncoder(), parts=[], cd=[]; let off=0;
+  files.forEach(([name,str])=>{
+    const nb=enc.encode(name), d=enc.encode(str), crc=crc32(d);
+    const lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true); lh.setUint16(4,20,true); lh.setUint16(6,0x0800,true); lh.setUint16(12,33,true);
+    lh.setUint32(14,crc,true); lh.setUint32(18,d.length,true); lh.setUint32(22,d.length,true); lh.setUint16(26,nb.length,true);
+    parts.push(new Uint8Array(lh.buffer),nb,d);
+    const ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true); ch.setUint16(4,20,true); ch.setUint16(6,20,true); ch.setUint16(8,0x0800,true); ch.setUint16(14,33,true);
+    ch.setUint32(16,crc,true); ch.setUint32(20,d.length,true); ch.setUint32(24,d.length,true); ch.setUint16(28,nb.length,true); ch.setUint32(42,off,true);
+    cd.push(new Uint8Array(ch.buffer),nb);
+    off += 30+nb.length+d.length;
+  });
+  const cdSize = cd.reduce((a,x)=>a+x.length,0);
+  const eo=new DataView(new ArrayBuffer(22));
+  eo.setUint32(0,0x06054b50,true); eo.setUint16(8,files.length,true); eo.setUint16(10,files.length,true); eo.setUint32(12,cdSize,true); eo.setUint32(16,off,true);
+  return new Blob([...parts,...cd,new Uint8Array(eo.buffer)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const r2  = n => Math.round(n*100)/100;
+function buildXlsx(){
+  const L = i => String.fromCharCode(65+i);
+  const rows=[]; let rn=0;
+  const S=(c,v,s)=>`<c r="${L(c)}${rn}" t="inlineStr" s="${s}"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
+  const N=(c,v,s)=>`<c r="${L(c)}${rn}" s="${s}"><v>${v}</v></c>`;
+  const row=cells=>{ rows.push(`<row r="${rn}">${cells.join("")}</row>`); };
+  rn=1; row([S(0,COMPANY,6)]);
+  rn=2; row([S(0,"PROJET : "+PROJECT,0)]);
+  rn=3; row([S(0,"AVANCEMENT DES TRAVAUX : "+SUBTITLE+" — "+fmtDate(new Date()),6)]);
+  rn=5;
+  const heads=["N°","Désignation des Ouvrages","Unité","Quantité du marché","Nombre d'unités","Unités antérieures","Nouvelles unités","Unités réalisées (cumul)","Quantité réalisée (cumul)","Reste à réaliser"];
+  row(heads.map((h,i)=>S(i,h,1)));
+  let tm=0,tr=0;
+  LOTS.forEach(l=>{
+    rn++; row([S(0,"LOT "+l.name,2),...[1,2,3,4,5,6,7,8,9].map(i=>S(i,"",2))]);
+    l.items.forEach(it=>{
+      const b=getB(it), u=getU(it), c=b+u; tm+=it[3]; tr+=qr(it,c);
+      rn++; row([S(0,it[0],3),S(1,it[1],3),S(2,it[2],3),N(3,it[3],4),N(4,it[4],5),N(5,b,5),N(6,u,5),N(7,c,5),N(8,r2(qr(it,c)),4),N(9,r2(rar(it,c)),4)]);
+    });
+  });
+  rn+=2; row([S(1,"TOTAL",7),N(3,r2(tm),8),N(8,r2(tr),8),N(9,r2(Math.max(0,tm-tr)),8)]);
+  rn++;  row([S(1,"TAUX DE RÉALISATION GLOBAL",7),N(3,tm?tr/tm:0,9)]);
+  const widths=[9,58,10,18,14,14,14,16,20,18];
+  const ns='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${ns}><sheetViews><sheetView workbookViewId="0"><pane ySplit="5" topLeftCell="A6" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows.join("")}</sheetData></worksheet>`;
+  const bd='<border><left style="thin"><color rgb="FFBBBBBB"/></left><right style="thin"><color rgb="FFBBBBBB"/></right><top style="thin"><color rgb="FFBBBBBB"/></top><bottom style="thin"><color rgb="FFBBBBBB"/></bottom><diagonal/></border>';
+  const xf=(nf,f,fl,b,al)=>`<xf numFmtId="${nf}" fontId="${f}" fillId="${fl}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"${al?' applyAlignment="1"><alignment '+al+'/></xf>':'/>'}`;
+  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet ${ns}><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0E2B51"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFECD9BF"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${bd}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="10">${xf(0,0,0,0)}${xf(0,1,2,1,'horizontal="center" vertical="center" wrapText="1"')}${xf(0,2,3,1)}${xf(0,0,0,1,'vertical="center" wrapText="1"')}${xf(4,0,0,1)}${xf(1,0,0,1)}${xf(0,2,0,0)}${xf(0,2,3,1)}${xf(4,2,3,1)}${xf(10,2,3,1)}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const wb=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook ${ns} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Avancement" sheetId="1" r:id="rId1"/></sheets></workbook>`;
+  const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const files=[
+    ["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+    ["_rels/.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml",wb],
+    ["xl/_rels/workbook.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/styles.xml",styles],
+    ["xl/worksheets/sheet1.xml",sheet]
+  ];
+  return zipFiles(files);
+}
+function download(blob,name){
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500);
+}
+function exportXlsx(){
+  const d=new Date(), nm="Avancement_"+SUBTITLE.replace(/[^A-Za-z0-9]+/g,"_")+"_"+d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+".xlsx";
+  download(buildXlsx(),nm);
+  showMsg("Fichier « "+nm+" » exporté. Il contient le cumul (antérieur + nouvelles unités). Importez-le la prochaine fois comme référence.");
+}
+
+/* ---------- Import d'un Excel de référence ---------- */
+async function unzipRead(buf){
+  const dv=new DataView(buf), u8=new Uint8Array(buf);
+  let e=u8.length-22; while(e>=0 && dv.getUint32(e,true)!==0x06054b50) e--;
+  if(e<0) throw new Error("Fichier non reconnu (ce n'est pas un .xlsx).");
+  const n=dv.getUint16(e+10,true); let p=dv.getUint32(e+16,true); const files={};
+  for(let i=0;i<n;i++){
+    if(dv.getUint32(p,true)!==0x02014b50) break;
+    const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true), nl=dv.getUint16(p+28,true), el=dv.getUint16(p+30,true), cl=dv.getUint16(p+32,true), off=dv.getUint32(p+42,true);
+    files[new TextDecoder().decode(u8.subarray(p+46,p+46+nl))]={method,csize,off};
+    p+=46+nl+el+cl;
+  }
+  return {u8,dv,files};
+}
+async function zipText(z,name){
+  const f=z.files[name]; if(!f) return null;
+  const nl=z.dv.getUint16(f.off+26,true), el=z.dv.getUint16(f.off+28,true), start=f.off+30+nl+el;
+  const data=z.u8.subarray(start,start+f.csize);
+  if(f.method===0) return new TextDecoder().decode(data);
+  if(typeof DecompressionStream==="undefined") throw new Error("Navigateur trop ancien pour lire ce fichier.");
+  return await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+}
+async function readGrid(buf){
+  const z=await unzipRead(buf), dp=new DOMParser(), xml=s=>dp.parseFromString(s,"application/xml");
+  let target="worksheets/sheet1.xml";
+  const wb=await zipText(z,"xl/workbook.xml"), rels=await zipText(z,"xl/_rels/workbook.xml.rels");
+  if(wb&&rels){
+    const sh=xml(wb).getElementsByTagName("sheet")[0], rid=sh&&sh.getAttribute("r:id");
+    if(rid) Array.from(xml(rels).getElementsByTagName("Relationship")).forEach(r=>{ if(r.getAttribute("Id")===rid) target=r.getAttribute("Target").replace(/^\/?(xl\/)?/,""); });
+  }
+  const sheetTxt=await zipText(z,"xl/"+target);
+  if(!sheetTxt) throw new Error("Feuille de calcul introuvable.");
+  const sst=[], sstTxt=await zipText(z,"xl/sharedStrings.xml");
+  if(sstTxt) Array.from(xml(sstTxt).getElementsByTagName("si")).forEach(si=>sst.push(Array.from(si.getElementsByTagName("t")).map(t=>t.textContent).join("")));
+  const grid=[];
+  Array.from(xml(sheetTxt).getElementsByTagName("row")).forEach(r=>{
+    const arr=[];
+    Array.from(r.getElementsByTagName("c")).forEach(c=>{
+      let ci=0; for(const ch of (c.getAttribute("r")||"").replace(/[0-9]/g,"")) ci=ci*26+(ch.charCodeAt(0)-64);
+      ci = ci>0 ? ci-1 : arr.length;
+      const t=c.getAttribute("t"), v=c.getElementsByTagName("v")[0]; let val="";
+      if(t==="inlineStr") val=Array.from(c.getElementsByTagName("t")).map(x=>x.textContent).join("");
+      else if(v){ const raw=v.textContent; val = t==="s" ? (sst[+raw]??"") : (t==="str"||t==="e"||t==="b") ? raw : parseFloat(raw); }
+      arr[ci]=val;
+    });
+    grid.push(arr);
+  });
+  return grid;
+}
+const norm = s => String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g," ").trim();
+const toNum = v => { if(typeof v==="number") return v; const s=String(v??"").replace(/\s/g,"").replace(",","."); const x=parseFloat(s); return isFinite(x)?x:NaN; };
+async function importXlsx(file){
+  let grid;
+  try{ grid = await readGrid(await file.arrayBuffer()); }
+  catch(err){ showMsg("Import impossible : "+err.message, true); return; }
+  let hi=-1, cN=0, cD=-1, cU=-1, cQ=-1;
+  for(let i=0;i<grid.length && hi<0;i++){
+    const r=grid[i]||[]; let d=-1,u=-1,q=-1,n=-1;
+    for(let j=0;j<r.length;j++){ const h=norm(r[j]); if(!h) continue;
+      if(h.includes("DESIGNATION")) d=j;
+      if(h.includes("UNITES REALISEES")) u=j;
+      if(h.includes("QUANTITES REALISEES")) q=j;
+      if(h==="N") n=j; }
+    if(d>=0 && (u>=0||q>=0)){ hi=i; cD=d; cU=u; cQ=q; cN=n>=0?n:0; }
+  }
+  if(hi<0){ showMsg("Import impossible : colonnes « Désignation » et « Unités réalisées » introuvables dans la première feuille.", true); return; }
+  const idx={}; LOTS.forEach(l=>l.items.forEach(it=>{ idx[norm(it[0])+"|"+norm(it[1])]=it; }));
+  const nb={}; let matched=0, derived=0, capped=0; const unmatched=[];
+  for(let i=hi+1;i<grid.length;i++){
+    const r=grid[i]||[], n=r[cN], d=r[cD];
+    if(norm(n)==="" || norm(d)==="") continue;           // lignes de lot, totaux, vides
+    const it=idx[norm(n)+"|"+norm(d)];
+    if(!it){ unmatched.push(String(n).trim()+" "+String(d).trim()); continue; }
+    matched++;
+    let u = cU>=0 ? toNum(r[cU]) : NaN;
+    if(!(u>0) && cQ>=0){ const q=toNum(r[cQ]); if(q>0){ u=Math.round(q/(it[3]/it[4])); derived++; } }
+    if(!(u>0)) continue;
+    u=Math.round(u); if(u>it[4]){ u=it[4]; capped++; }
+    nb[key(it)]=u;
+  }
+  if(!matched){ showMsg("Import impossible : aucun sous-lot du fichier ne correspond à ceux de la page (N° + désignation).", true); return; }
+  if(Object.keys(ur).length && !confirm("Les nouvelles saisies non validées seront remplacées par ce fichier de référence. Continuer ?")) return;
+  base=nb; ur={}; sentAt=null; $("#sentDate").textContent=""; ref={name:file.name,at:Date.now()};
+  refresh();
+  let m="Référence chargée : "+matched+" sous-lots reconnus, dont "+Object.keys(nb).length+" avec avancement.";
+  if(derived) m+="\n"+derived+" ligne(s) sans « unités réalisées » : unités déduites de la quantité réalisée.";
+  if(capped) m+="\n"+capped+" valeur(s) supérieure(s) au nombre d'unités : ramenée(s) au maximum.";
+  if(unmatched.length) m+="\n"+unmatched.length+" ligne(s) non reconnue(s) et ignorée(s) : "+unmatched.slice(0,5).join(" ; ")+(unmatched.length>5?" …":"");
+  showMsg(m, false);
+}
+function showMsg(t,err){ const m=$("#dMsg"); if(!m) return; m.textContent=t; m.className="msg"+(err?" err":""); }
 
 /* ======================= TABLEAU DE BORD ======================= */
-const fmtPct = p => (Math.round(p*10)/10).toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:1})+" %";
 function stats(){
-  const lots = LOTS.map((l,i)=>{
-    let m=0,r=0,c=0;
-    l.items.forEach(it=>{ m+=it[3]; const u=getU(i,it); r+=qr(it,u); if(u>0) c++; });
-    return {m,r,c,n:l.items.length,p:m?r/m*100:0};
+  const lots = LOTS.map(l=>{
+    let m=0,r=0,nw=0,c=0;
+    l.items.forEach(it=>{ const b=getB(it),u=getU(it); m+=it[3]; r+=qr(it,b+u); nw+=qr(it,u); if(b+u>0) c++; });
+    return {m,r,nw,c,n:l.items.length,p:m?r/m*100:0};
   });
-  const m=lots.reduce((a,x)=>a+x.m,0), r=lots.reduce((a,x)=>a+x.r,0);
-  return {lots,m,r,p:m?r/m*100:0,saisis:lots.reduce((a,x)=>a+x.c,0),total:lots.reduce((a,x)=>a+x.n,0),actifs:lots.filter(x=>x.c>0).length};
+  const m=lots.reduce((a,x)=>a+x.m,0), r=lots.reduce((a,x)=>a+x.r,0), nw=lots.reduce((a,x)=>a+x.nw,0);
+  return {lots,m,r,p:m?r/m*100:0,gain:m?nw/m*100:0,avances:lots.reduce((a,x)=>a+x.c,0),total:lots.reduce((a,x)=>a+x.n,0),actifs:lots.filter(x=>x.c>0).length};
 }
 function initDash(){
   $("#dash").innerHTML = `
     <div class="hero"><small>TABLEAU DE BORD</small><h2>${PROJECT}</h2><p>Entreprise : <b>${COMPANY}</b></p><p><b>${SUBTITLE}</b></p></div>
-    <div class="kcard"><h3>Taux de réalisation global</h3>
+    <div class="kcard"><h3>Taux de réalisation global (cumul)</h3>
       <div class="donutwrap">
         <svg class="donut" viewBox="0 0 130 130" role="img" aria-label="Taux de réalisation global"><circle class="tr" cx="65" cy="65" r="52"/><circle class="pr" id="dArc" cx="65" cy="65" r="52" transform="rotate(-90 65 65)"/><text id="dPct" x="65" y="73" font-size="22" font-weight="800">0,0 %</text></svg>
         <div class="legendv">
@@ -349,15 +540,41 @@ function initDash(){
       <button class="cta" id="goLots">Accéder aux lots <span aria-hidden="true">→</span></button>
     </div>
     <div class="mini">
-      <div class="k"><small>Sous-lots saisis</small><strong id="dSaisis">0</strong></div>
+      <div class="k"><small>Sous-lots avancés</small><strong id="dSaisis">0</strong></div>
       <div class="k"><small>Lots avancés</small><strong id="dLots">0</strong></div>
+      <div class="k"><small>Cette période</small><strong id="dGain">+0,0 %</strong></div>
     </div>
     <div class="kcard"><h3>Réalisation par lot</h3>
       ${LOTS.map((l,i)=>`<button class="row" data-lot="${i}"><span class="ln">${l.name}</span><span class="track"><span class="fill" id="f${i}"></span></span><span class="pc" id="p${i}">0,0 %</span></button>`).join("")}
-      <div class="lg"><span><span class="dot r"></span>Réalisé</span><span><span class="dot s"></span>Reste à réaliser</span></div>
+      <div class="lg"><span><span class="dot r"></span>Réalisé (cumul)</span><span><span class="dot s"></span>Reste à réaliser</span></div>
+    </div>
+    <div class="kcard"><h3>Référence et cumul</h3>
+      <p class="note" id="dRef"></p>
+      <div class="actions">
+        <button class="btn" id="bImport">⬆ Importer l'Excel de référence</button>
+        <button class="btn gold" id="bExport">⬇ Exporter l'Excel (cumul)</button>
+        <button class="btn" id="bValid">✔ Valider la période (nouvelles unités → cumul)</button>
+        <button class="btn warn" id="bReset">↺ Tout réinitialiser</button>
+      </div>
+      <input type="file" id="fileIn" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      <p class="msg" id="dMsg"></p>
+      <p class="note small">Sauvegarde automatique sur cet appareil. Seuls les fichiers Excel (.xlsx) sont lus ; un PDF ne peut pas être relu de façon fiable.</p>
     </div>`;
   $("#goLots").onclick = ()=>{ current=lastLot; refresh(); window.scrollTo(0,0); };
   $("#dash").addEventListener("click",e=>{ const b=e.target.closest(".row"); if(!b) return; current=lastLot=+b.dataset.lot; refresh(); window.scrollTo(0,0); });
+  $("#bImport").onclick = ()=>$("#fileIn").click();
+  $("#fileIn").onchange = async e=>{ const f=e.target.files[0]; if(f) await importXlsx(f); e.target.value=""; };
+  $("#bExport").onclick = exportXlsx;
+  $("#bValid").onclick = ()=>{
+    if(!Object.keys(ur).length){ showMsg("Aucune nouvelle saisie à valider."); return; }
+    if(!confirm("Ajouter les nouvelles unités au cumul antérieur ? Pensez à exporter l'Excel avant.")) return;
+    for(const k in ur) base[k]=(base[k]||0)+ur[k];
+    ur={}; sentAt=null; $("#sentDate").textContent=""; refresh(); showMsg("Période validée : le cumul a été mis à jour.");
+  };
+  $("#bReset").onclick = ()=>{
+    if(!confirm("Effacer la référence, le cumul et toutes les saisies de cet appareil ?")) return;
+    base={}; ur={}; ref=null; sentAt=null; $("#sentDate").textContent=""; refresh(); showMsg("Données réinitialisées.");
+  };
 }
 function updateDash(){
   const s=stats();
@@ -366,8 +583,10 @@ function updateDash(){
   $("#dReal").textContent = num(s.r);
   $("#dReste").textContent = num(Math.max(0,s.m-s.r));
   $("#dMarche").textContent = num(s.m);
-  $("#dSaisis").textContent = s.saisis+" / "+s.total;
+  $("#dSaisis").textContent = s.avances+" / "+s.total;
   $("#dLots").textContent = s.actifs+" / "+LOTS.length;
+  $("#dGain").textContent = "+"+fmtPct(s.gain);
+  $("#dRef").textContent = ref ? "Référence : "+ref.name+" (importée le "+fmtDate(new Date(ref.at))+")." : "Aucun fichier de référence : le cumul part de zéro (ou de la dernière sauvegarde de cet appareil).";
   s.lots.forEach((x,i)=>{ $("#f"+i).style.width = Math.min(100,x.p)+"%"; $("#p"+i).textContent = fmtPct(x.p); });
 }
 function updateView(){
@@ -378,6 +597,31 @@ function updateView(){
   $("#titleBox").style.display = dash?"none":"";
   $("#navBox").style.display = dash?"none":"";
 }
+
+/* ---------- Événements ---------- */
+function openSheet(){ renderRecap(); $("#sheet").classList.add("open"); $("#bg").classList.add("open"); }
+function closeSheet(){ $("#sheet").classList.remove("open"); $("#bg").classList.remove("open"); }
+$("#tabs").addEventListener("click",e=>{
+  const b=e.target.closest(".tab"); if(!b) return;
+  current=+b.dataset.i; if(current>=0) lastLot=current;
+  refresh(); window.scrollTo(0,0);
+  const act=$(".tab.active"); if(act&&act.scrollIntoView) act.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"});
+});
+$("#content").addEventListener("change",e=>{
+  if(e.target.id==="sel"){ selIdx[current]=+e.target.value; renderLot(); }
+  else if(e.target.id==="uin"){ setU(LOTS[current].items[selIdx[current]],e.target.value); refresh(); }
+});
+$("#content").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-a]"); if(!b) return;
+  const it=LOTS[current].items[selIdx[current]], u=getU(it);
+  setU(it,b.dataset.a==="+"?u+1:u-1); refresh();
+});
+$("#openCart").onclick=openSheet; $("#closeSheet").onclick=closeSheet; $("#bg").onclick=closeSheet;
+$("#clear").onclick=()=>{ if(confirm("Vider les nouvelles saisies de la période (le cumul antérieur est conservé) ?")){ ur={}; refresh(); } };
+$("#sendBar").onclick=send; $("#sendSheet").onclick=send;
+
+load();
+if(sentAt) $("#sentDate").textContent = fmtDate(sentAt);
 initDash();
 refresh();
 </script>
