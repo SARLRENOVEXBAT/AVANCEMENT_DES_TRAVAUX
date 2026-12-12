@@ -330,7 +330,7 @@ function renderRecap(){
 }
 
 /* ---------- Envoi du fichier Excel (WhatsApp / e-mail) ---------- */
-function xlsxName(d){ return "Avancement_"+SUBTITLE.replace(/[^A-Za-z0-9]+/g,"_")+"_"+d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+".xlsx"; }
+function xlsxName(d){ const s=x=>x.replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,""); return s(BRAND)+"_Avancement_"+s(SUBTITLE)+"_"+d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"_"+pad(d.getHours())+"h"+pad(d.getMinutes())+".xlsx"; }
 let toastT;
 function toast(t){ const el=$("#toast"); el.textContent=t; el.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove("show"),7000); }
 function commitPeriod(){   // les nouvelles unités rejoignent le cumul précédent, le compteur repart à zéro
