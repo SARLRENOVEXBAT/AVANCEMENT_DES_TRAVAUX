@@ -55,9 +55,9 @@ main{max-width:760px;margin:0 auto;padding:14px 14px 0}
 .cart-count{position:absolute;top:-7px;right:-7px;background:var(--gold);color:#fff;font-weight:800;font-size:.72rem;min-width:22px;height:22px;border-radius:11px;display:flex;align-items:center;justify-content:center;padding:0 5px;border:2px solid var(--navy)}
 .cart-lbl{font-size:.82rem;line-height:1.25}
 .cart-lbl b{display:block;color:var(--gold);font-size:.95rem}
-.send{background:var(--wa);color:#fff;border:0;border-radius:12px;font:inherit;font-weight:800;font-size:.88rem;padding:13px 16px;cursor:pointer;display:flex;align-items:center;gap:8px;white-space:nowrap;box-shadow:0 3px 10px rgba(37,211,102,.4)}
-.send svg{width:20px;height:20px;fill:#fff}
-.send:disabled{background:#6f7d96;box-shadow:none;cursor:not-allowed}
+.send{background:linear-gradient(135deg,#d9ad76,var(--gold));color:var(--navy);border:0;border-radius:12px;font:inherit;font-weight:800;font-size:.88rem;padding:13px 16px;cursor:pointer;display:flex;align-items:center;gap:8px;white-space:nowrap;box-shadow:0 3px 10px rgba(196,149,93,.45)}
+.send svg{width:20px;height:20px;fill:none;stroke:var(--navy);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.send:disabled{background:#6f7d96;color:#dfe4ee;box-shadow:none;cursor:not-allowed}.send:disabled svg{stroke:#dfe4ee}
 .sheet-bg{position:fixed;inset:0;background:rgba(7,18,38,.6);z-index:40;display:none}
 .sheet-bg.open{display:block}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:50;max-height:82vh;background:#fff;border-radius:20px 20px 0 0;transform:translateY(105%);transition:transform .3s;display:flex;flex-direction:column;max-width:760px;margin:0 auto}
@@ -146,7 +146,6 @@ footer{text-align:center;color:var(--mut);font-size:.72rem;padding:22px 14px 6px
 /* =====================================================================
    DONNÉES — MODIFIABLES ICI
    ===================================================================== */
-const WHATSAPP_NUMBER = "213560943656";   // 0560943656 au format international Algérie (sans + ni 0 initial)
 const COMPANY  = "GROUPEMENT RB (SARL RENOVEX BAT)";
 const BRAND    = "SARL RENOVEX BAT";
 const SUBTITLE = "40 LOGEMENTS LPA";
@@ -234,7 +233,7 @@ const LOTS = [
     <span class="cart-ico"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span class="cart-count" id="count">0</span></span>
     <span class="cart-lbl"><b id="lbl">Aucun article</b><span>Voir le récapitulatif</span></span>
   </button>
-  <button class="send" id="sendBar" disabled><svg viewBox="0 0 24 24"><path d="M17.5 14.4c-.3-.1-1.7-.8-2-.9-.3-.1-.5-.1-.7.1-.2.3-.8.9-.9 1.1-.2.2-.3.2-.6.1-.3-.1-1.2-.4-2.3-1.4-.8-.7-1.4-1.6-1.6-1.9-.2-.3 0-.4.1-.6l.4-.5c.1-.1.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.1-.7-1.6-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.1.2 2.1 3.2 5.1 4.5 2.5 1 3 .8 3.5.8.6-.1 1.7-.7 2-1.4.2-.7.2-1.2.2-1.4-.1-.1-.3-.2-.6-.3zM12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>Envoyer via WhatsApp</button>
+  <button class="send" id="sendBar" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Partager</button>
 </div></div>
 
 <div class="toast" id="toast" role="status"></div>
@@ -242,7 +241,7 @@ const LOTS = [
 <div class="sheet" id="sheet" role="dialog" aria-label="Récapitulatif">
   <div class="sheet-h"><h3>Récapitulatif</h3><button class="close" id="closeSheet" aria-label="Fermer">✕</button></div>
   <div class="sheet-b" id="recap"></div>
-  <div class="sheet-f"><button class="clear" id="clear">Vider</button><button class="send" id="sendSheet" disabled>Envoyer via WhatsApp</button><button class="mailbtn" id="sendMail" disabled>✉ E-mail</button></div>
+  <div class="sheet-f"><button class="clear" id="clear">Vider</button><button class="send" id="sendSheet" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Partager</button></div>
 </div>
 
 
@@ -321,7 +320,7 @@ function refreshBar(){
   const n = selected().reduce((a,g)=>a+g.rows.length,0);
   $("#count").textContent = n;
   $("#lbl").textContent = n===0 ? "Aucun sous-lot saisi" : n+" sous-lot"+(n>1?"s":"")+" saisi"+(n>1?"s":"");
-  $("#sendBar").disabled = $("#sendSheet").disabled = $("#sendMail").disabled = n===0;
+  $("#sendBar").disabled = $("#sendSheet").disabled = n===0;
 }
 function refresh(){ renderTabs(); if(current>=0) renderLot(); updateView(); updateDash(); refreshBar(); if($("#sheet").classList.contains("open")) renderRecap(); save(); }
 function renderRecap(){
@@ -337,7 +336,7 @@ function commitPeriod(){   // les nouvelles unités rejoignent le cumul précéd
   for(const k in ur) base[k]=(base[k]||0)+ur[k];
   ur={}; refresh();
 }
-async function sendFile(kind){
+async function sendFile(){
   if(!selected().length) return;
   const now = new Date();
   const name = xlsxName(now), blob = buildXlsx(now);
@@ -345,17 +344,15 @@ async function sendFile(kind){
   const text = `${COMPANY}\nAVANCEMENT DES TRAVAUX : ${SUBTITLE} — ${fmtDate(now)}\nFichier Excel en pièce jointe.`;
   const done = ()=>{ sentAt = now; $("#sentDate").textContent = fmtDate(now); commitPeriod(); };   // date d'envoi + remise à zéro
   let file=null; try{ file=new File([blob],name,{type:blob.type}); }catch(e){}
-  // Téléphone : feuille de partage native (WhatsApp, e-mail, etc.) avec le fichier joint
+  // Feuille de partage native du téléphone : la personne choisit l'application (WhatsApp, e-mail, Drive, etc.)
   if(file && navigator.canShare && navigator.canShare({files:[file]})){
     try{ await navigator.share({files:[file],title:subject,text}); done(); toast("Fichier partagé. Les unités réalisées sont remises à zéro et ajoutées au cumul précédent."); return; }
     catch(e){ if(e && e.name==="AbortError") return; }
   }
-  // Sinon : téléchargement du fichier + ouverture de WhatsApp / e-mail à joindre à la main
+  // Appareil sans partage de fichiers (certains ordinateurs) : téléchargement du fichier
   download(blob,name);
-  if(kind==="mail") window.location.href="mailto:?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(text);
-  else window.open("https://wa.me/"+WHATSAPP_NUMBER+"?text="+encodeURIComponent(text),"_blank");
   done();
-  toast("Fichier « "+name+" » téléchargé. Joignez-le dans la conversation "+(kind==="mail"?"e-mail":"WhatsApp")+". Les unités réalisées sont remises à zéro et ajoutées au cumul précédent.");
+  toast("Partage indisponible sur cet appareil : le fichier « "+name+" » a été téléchargé, joignez-le à votre message. Les unités réalisées sont remises à zéro et ajoutées au cumul précédent.");
 }
 
 /* ---------- Export Excel (.xlsx) sans bibliothèque ---------- */
@@ -628,7 +625,7 @@ $("#content").addEventListener("click",e=>{
 });
 $("#openCart").onclick=openSheet; $("#closeSheet").onclick=closeSheet; $("#bg").onclick=closeSheet;
 $("#clear").onclick=()=>{ if(confirm("Vider les nouvelles saisies de la période (le cumul précédent est conservé) ?")){ ur={}; refresh(); } };
-$("#sendBar").onclick=()=>sendFile("wa"); $("#sendSheet").onclick=()=>sendFile("wa"); $("#sendMail").onclick=()=>sendFile("mail");
+$("#sendBar").onclick=sendFile; $("#sendSheet").onclick=sendFile;
 
 load();
 if(sentAt) $("#sentDate").textContent = fmtDate(sentAt);
