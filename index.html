@@ -136,6 +136,20 @@ body.dash .proj{display:none}
 .mailbtn{background:#fff;border:1.5px solid var(--blue);color:var(--blue);border-radius:12px;font:inherit;font-weight:800;padding:0 14px;cursor:pointer;white-space:nowrap}.mailbtn:disabled{opacity:.45;cursor:not-allowed}
 .toast{position:fixed;left:12px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:60;max-width:736px;margin:0 auto;background:var(--navy);color:#fff;border-left:4px solid var(--gold);border-radius:12px;padding:12px 14px;font-size:.84rem;line-height:1.4;box-shadow:0 6px 20px rgba(0,0,0,.3);opacity:0;pointer-events:none;transform:translateY(10px);transition:.25s}
 .toast.show{opacity:1;transform:none}
+.hint{display:block;margin-top:3px;font-size:.78rem;color:var(--mut);font-weight:600}.hint em{font-style:normal;font-size:.7rem;font-weight:800;color:var(--gold-d);margin-left:6px}
+.step button:disabled{opacity:.4;cursor:not-allowed}
+.step input{width:64px!important;background:#fff!important;border-radius:10px;border:1.5px solid var(--line)!important;padding:6px 2px!important;font-size:1.1rem!important}
+.step input:focus{outline:3px solid rgba(196,149,93,.5);border-color:var(--gold)!important}
+.lnk{border:0;background:none;color:var(--blue);font:inherit;font-weight:800;font-size:.75rem;text-decoration:underline;cursor:pointer;padding:0 0 0 6px}.lnk[hidden]{display:none}
+.segcap{display:block;margin:14px 2px 6px;font-size:.68rem;font-weight:800;color:var(--gold-d);text-transform:uppercase;letter-spacing:.06em}
+.seg{display:flex;gap:6px;background:#e3e8f3;border-radius:14px;padding:4px}
+.segb{flex:1;border:0;background:transparent;font:inherit;font-weight:800;font-size:.84rem;color:var(--navy);padding:10px 6px;border-radius:11px;cursor:pointer;transition:.2s}
+.segb.on{background:var(--blue);color:#fff;box-shadow:0 3px 8px rgba(25,69,137,.3)}
+.cta.alt{background:linear-gradient(135deg,var(--navy),var(--blue));color:var(--gold);box-shadow:0 5px 14px rgba(14,43,81,.35);margin-top:10px}
+.opt{display:block;width:100%;text-align:left;margin:10px 0;border:1.5px solid var(--blue);background:#fff;border-radius:14px;padding:14px;font:inherit;cursor:pointer}
+.opt b{display:block;color:var(--navy);font-size:.95rem}.opt span{display:block;margin-top:3px;color:var(--mut);font-size:.78rem}
+.opt:first-of-type{background:linear-gradient(135deg,#fbf4ea,#fff);border-color:var(--gold)}
+.rl.proj{background:var(--navy);color:var(--gold);padding:7px 10px;border-radius:8px;margin-top:16px}
 footer{text-align:center;color:var(--mut);font-size:.72rem;padding:22px 14px 6px}
 @media(min-width:700px){.grid{grid-template-columns:1fr 1fr}.name{font-size:.92rem}}
 </style>
@@ -148,13 +162,12 @@ footer{text-align:center;color:var(--mut);font-size:.72rem;padding:22px 14px 6px
    ===================================================================== */
 const COMPANY  = "GROUPEMENT RB (SARL RENOVEX BAT)";
 const BRAND    = "SARL RENOVEX BAT";
-const SUBTITLE = "40 LOGEMENTS LPA";
 const PROJECT  = "L'ACHEVEMENT DES 40LOGEMENTS LPA02 + 04 LOGEMENTS PROMOTIONNELS + LOCAUX COMMERCIAUX +VRD A SIDI ALI BOUSSEDI";
 
 /* Chaque lot : name + items [n° , désignation, unité, QUANTITÉ DU MARCHÉ, NOMBRE D'UNITÉS]
    Quantité réalisée = quantité du marché ÷ nombre d'unités × unités réalisées.
    Reste à réaliser = quantité du marché − quantité réalisée. */
-const LOTS = [
+const LOTS_LPA = [
  {name:"SUPERSTUCTURE", items:[
   ["1-01","BETON POUR POTEAUX ET VOILES","NIVEAU",78149,9],
   ["1-02","BETON POUR ESCALIER","NIVEAU",3700,6],
@@ -214,6 +227,15 @@ const LOTS = [
   ["10-01","EXTERIEUR P","BLOC",30259,2],
   ["10-02","INTER P","LOGT",21833,44]]}
 ];
+/* ---------- PROJETS (chacun a ses lots et son propre avancement) ----------
+   ⚠ Les lots PROMOTIONNELS sont une COPIE des lots LPA (mêmes articles, quantités et nombres d'unités).
+   Pour mettre le vrai devis des 04 logements promotionnels, remplacer la ligne « const LOTS_PROMO »
+   par un tableau de même forme que LOTS_LPA : [ {name:"...", items:[ [n°, désignation, unité, quantité du marché, nombre d'unités], ... ]}, ... ] */
+const LOTS_PROMO = JSON.parse(JSON.stringify(LOTS_LPA));
+const PROJECTS = [
+  {id:"lpa",   subtitle:"40 LOGEMENTS LPA",            sheet:"LPA",  short:"LPA",           button:"Accéder aux lots LPA",          lots:LOTS_LPA},
+  {id:"promo", subtitle:"04 LOGEMENTS PROMOTIONNELS",  sheet:"PROM", short:"Promotionnels", button:"Accéder aux lots promotionnels", lots:LOTS_PROMO}
+];
 /* ===================== FIN DES DONNÉES ===================== */
 </script>
 <header>
@@ -238,6 +260,15 @@ const LOTS = [
 
 <div class="toast" id="toast" role="status"></div>
 <div class="sheet-bg" id="bg"></div>
+<div class="sheet" id="shSheet" role="dialog" aria-label="Partager avec">
+  <div class="sheet-h"><h3>Partager avec</h3><button class="close" id="closeSh" aria-label="Fermer">✕</button></div>
+  <div class="sheet-b">
+    <p class="note" style="margin-top:10px">Un seul fichier Excel à deux feuilles : <b>LPA</b> et <b>PROM</b>.</p>
+    <button class="opt" id="shNative"><b>Choisir une application</b><span>Gmail, WhatsApp, Telegram, Messenger, Drive…</span></button>
+    <button class="opt" id="shDl"><b>Enregistrer le fichier</b><span>Télécharger l'Excel puis le joindre vous-même</span></button>
+    <p class="msg err" id="shNote" hidden>Ce navigateur ne permet pas de partager un fichier directement. Ouvrez la page avec Chrome (Android) ou Safari (iPhone), ou choisissez « Enregistrer le fichier ».</p>
+  </div>
+</div>
 <div class="sheet" id="sheet" role="dialog" aria-label="Récapitulatif">
   <div class="sheet-h"><h3>Récapitulatif</h3><button class="close" id="closeSheet" aria-label="Fermer">✕</button></div>
   <div class="sheet-b" id="recap"></div>
@@ -248,11 +279,29 @@ const LOTS = [
 <script>
 const $ = s => document.querySelector(s);
 const STORE_KEY = "rb_avancement_v1";
+let LOTS = PROJECTS[0].lots, SUBTITLE = PROJECTS[0].subtitle, projId = PROJECTS[0].id;   // projet affiché
 let base = {};   // unités réalisées PRÉCÉDENTES (cumul du fichier de référence)
+let nbOv = {};   // nombres d'unités modifiés (par rapport au devis)
 let ur   = {};   // NOUVELLES unités réalisées (période en cours)
 let ref  = null; // {name, at} fichier de référence importé
-const selIdx = LOTS.map(()=>0);
-let current = -1, lastLot = 0, sentAt = null;   // current = -1 : tableau de bord
+let selIdx = [], current = -1, lastLot = 0, sentAt = null;   // current = -1 : tableau de bord
+const PS = {};   // état mémorisé de chaque projet
+PROJECTS.forEach(p=>{ PS[p.id]={base:{},ur:{},nbOv:{},ref:null,sentAt:null,selIdx:p.lots.map(()=>0),lastLot:0}; });
+function stash(){ PS[projId]={base,ur,nbOv,ref,sentAt,selIdx,lastLot}; }
+function activate(id,noStash,silent){
+  if(!noStash) stash();
+  const p=PROJECTS.find(x=>x.id===id), s=PS[id];
+  projId=id; LOTS=p.lots; SUBTITLE=p.subtitle;
+  ({base,ur,nbOv,ref,sentAt,selIdx,lastLot}=s);
+  if(silent) return;
+  $("#ttl").textContent = "Avancement des travaux : "+SUBTITLE;
+  $("#sentDate").textContent = sentAt ? fmtDate(sentAt) : "";
+}
+/* exécute fn dans le contexte d'un autre projet puis revient au projet affiché */
+function withProject(id,fn){
+  const cur=projId; stash(); activate(id,true,true);
+  try{ return fn(); } finally{ stash(); activate(cur,true,true); }
+}
 
 const key  = it => it[0]+"|"+it[1];
 const pad  = n => String(n).padStart(2,"0");
@@ -262,25 +311,39 @@ const num  = n => (Math.round(n*100)/100).toLocaleString("fr-FR",{minimumFractio
 const fmtPct = p => (Math.round(p*10)/10).toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:1})+" %";
 const getB = it => base[key(it)]||0;
 const getU = it => ur[key(it)]||0;
-const qr   = (it,u) => it[3]/it[4]*u;                 // quantité réalisée
+const nbOf = it => nbOv[key(it)] || it[4];            // nombre d'unités (modifiable)
+const qr   = (it,u) => it[3]/nbOf(it)*u;                 // quantité réalisée
 const rar  = (it,u) => Math.max(0, it[3]-qr(it,u));   // reste à réaliser
+function setNb(it,v){
+  const lo = Math.max(1,getB(it)+getU(it));
+  v = Math.max(lo, Math.min(99999, Math.floor(Number(v))||lo));
+  if(v===it[4]) delete nbOv[key(it)]; else nbOv[key(it)]=v;
+}
 function setU(it,v){
-  const mx = Math.max(0, it[4]-getB(it));
+  const mx = Math.max(0, nbOf(it)-getB(it));
   v = Math.max(0, Math.min(mx, Math.floor(Number(v))||0));
   if(v>0) ur[key(it)]=v; else delete ur[key(it)];
 }
 
 /* ---------- Sauvegarde automatique sur l'appareil ---------- */
-function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify({base,ur,ref,sentAt:sentAt?sentAt.getTime():null})); }catch(e){} }
+function save(){
+  try{
+    stash();
+    const out={};
+    PROJECTS.forEach(p=>{ const s=PS[p.id]; out[p.id]={base:s.base,ur:s.ur,nbOv:s.nbOv,ref:s.ref,sentAt:s.sentAt?new Date(s.sentAt).getTime():null}; });
+    localStorage.setItem(STORE_KEY, JSON.stringify({v:2,projects:out}));
+  }catch(e){}
+}
 function load(){
   try{
     const s = JSON.parse(localStorage.getItem(STORE_KEY)||"null"); if(!s) return;
-    base = s.base||{}; ur = s.ur||{}; ref = s.ref||null; sentAt = s.sentAt?new Date(s.sentAt):null;
+    const src = s.projects || {lpa:s};       // ancien format (un seul projet) = LPA
+    PROJECTS.forEach(p=>{ const x=src[p.id]; if(!x) return;
+      Object.assign(PS[p.id],{base:x.base||{},ur:x.ur||{},nbOv:x.nbOv||{},ref:x.ref||null,sentAt:x.sentAt?new Date(x.sentAt):null}); });
   }catch(e){}
 }
 
 $("#proj").textContent = "PROJET : " + PROJECT;
-$("#ttl").textContent = "Avancement des travaux : " + SUBTITLE;
 
 /* ---------- Onglets et lots ---------- */
 function renderTabs(){
@@ -289,27 +352,39 @@ function renderTabs(){
     return `<button class="tab ${i===current?"active":""}" data-i="${i}" role="tab">${l.name}${c?`<span class="badge">${c}</span>`:""}</button>`;
   }).join("");
 }
+const optLabel = (x,li)=> (getU(x)>0?"✓ ":(getB(x)>0?"• ":""))+x[0]+" — "+x[1]+" ("+x[2]+")";
 function renderLot(){
   const l = LOTS[current], it = l.items[selIdx[current]];
-  const b = getB(it), u = getU(it), c = b+u, mx = Math.max(0,it[4]-b);
-  const opts = l.items.map((x,j)=>`<option value="${j}" ${j===selIdx[current]?"selected":""}>${getU(x)>0?"✓ ":(getB(x)>0?"• ":"")}${x[0]} — ${x[1]} (${x[2]})</option>`).join("");
+  const b = getB(it), u = getU(it), c = b+u, mx = Math.max(0,nbOf(it)-b);
+  const opts = l.items.map((x,j)=>`<option value="${j}" ${j===selIdx[current]?"selected":""}>${optLabel(x)}</option>`).join("");
   const ctl = mx===0 ? `<span class="unit">COMPLET</span>`
-    : u>0 ? `<div class="step"><button class="minus" data-a="-" aria-label="Diminuer">−</button><input id="uin" type="number" inputmode="numeric" min="0" max="${mx}" value="${u}" aria-label="Nouvelles unités réalisées"><button class="plus" data-a="+" ${u>=mx?"disabled":""} aria-label="Augmenter">+</button></div>`
-    : `<button class="add" data-a="+" aria-label="Ajouter">+</button>`;
+    : `<div class="step" id="stepU"><button class="minus" data-a="-" ${u<=0?"disabled":""} aria-label="Diminuer">−</button><input id="uin" type="number" inputmode="numeric" pattern="[0-9]*" min="0" max="${mx}" value="${u}" placeholder="0" aria-label="Unités réalisées (nouvelles) — saisir un nombre"><button class="plus" data-a="+" ${u>=mx?"disabled":""} aria-label="Augmenter">+</button></div>`;
   $("#content").innerHTML = `
     <div class="lot-title">LOT ${l.name}</div>
     <div class="pick"><label for="sel">Sous-lot</label><select class="sel" id="sel">${opts}</select></div>
     <div class="sub-h"><span class="num">${it[0]}</span><span class="name">${it[1]}</span><span class="unit">${it[2]}</span></div>
     <div class="g2">
-      <div class="k"><small>Quantité du marché</small><strong>${num(it[3])}</strong></div>
-      <div class="k"><small>Nombre d'unités</small><strong>${int(it[4])}<em>${it[2]}</em></strong></div>
+      <div class="k full"><small>Quantité du marché</small><strong>${num(it[3])}</strong></div>
+      <div class="k wide ${nbOf(it)!==it[4]?"on":""}" id="cNb"><div><small>Nombre d'unités</small><span class="hint">Valeur du devis : ${it[4]}<em>${it[2]}</em> <button class="lnk" id="nbReset" data-nbreset ${nbOf(it)!==it[4]?"":"hidden"}>Rétablir</button></span></div><div class="step" id="stepN"><button class="minus" data-nb="-" ${nbOf(it)<=Math.max(1,b+u)?"disabled":""} aria-label="Diminuer le nombre d'unités">−</button><input id="nbin" type="number" inputmode="numeric" pattern="[0-9]*" min="${Math.max(1,b+u)}" value="${nbOf(it)}" aria-label="Nombre d'unités — saisir un nombre"><button class="plus" data-nb="+" aria-label="Augmenter le nombre d'unités">+</button></div></div>
       <div class="k"><small>Unités précédentes</small><strong>${b}<em>${it[2]}</em></strong></div>
       <div class="k"><small>Quantité précédente</small><strong>${num(qr(it,b))}</strong></div>
-      <div class="k wide ${u>0?"on":""}"><div><small>Unités réalisées (nouvelles)</small><strong>${u}<em>${it[2]}</em></strong></div>${ctl}</div>
-      <div class="k"><small>Cumul unités</small><strong>${c}<em>${it[2]}</em></strong></div>
-      <div class="k hl"><small>Quantité réalisée (cumul)</small><strong>${num(qr(it,c))}</strong></div>
-      <div class="k rar full"><small>Reste à réaliser</small><strong>${num(rar(it,c))}</strong></div>
+      <div class="k wide ${u>0?"on":""}" id="cWide"><div><small>Unités réalisées (nouvelles)</small><span class="hint">Tapez le nombre ou utilisez + / −<em>${it[2]}</em></span></div>${ctl}</div>
+      <div class="k"><small>Cumul unités</small><strong id="cCumul">${c}<em>${it[2]}</em></strong></div>
+      <div class="k hl"><small>Quantité réalisée (cumul)</small><strong id="cQr">${num(qr(it,c))}</strong></div>
+      <div class="k rar full"><small>Reste à réaliser</small><strong id="cRar">${num(rar(it,c))}</strong></div>
     </div>`;
+}
+function updateCards(){
+  const it=LOTS[current].items[selIdx[current]], b=getB(it), u=getU(it), c=b+u, mx=Math.max(0,nbOf(it)-b);
+  $("#cCumul").innerHTML = c+"<em>"+it[2]+"</em>";
+  $("#cQr").textContent = num(qr(it,c)); $("#cRar").textContent = num(rar(it,c));
+  $("#cWide").classList.toggle("on",u>0);
+  const p=$("#stepU .plus"), m=$("#stepU .minus"); if(p) p.disabled = u>=mx; if(m) m.disabled = u<=0;
+  const ui=$("#uin"); if(ui) ui.max=mx;
+  const mod = nbOf(it)!==it[4], lo=Math.max(1,c);
+  $("#cNb").classList.toggle("on",mod); $("#nbReset").hidden=!mod;
+  $("#stepN .minus").disabled = nbOf(it)<=lo; $("#nbin").min=lo;
+  const o=$("#sel").options[selIdx[current]]; if(o) o.textContent = optLabel(it);
 }
 function selected(){
   const out=[];
@@ -317,42 +392,53 @@ function selected(){
   return out;
 }
 function refreshBar(){
-  const n = selected().reduce((a,g)=>a+g.rows.length,0);
+  const n = PROJECTS.reduce((a,p)=>a+withProject(p.id,()=>selected().reduce((x,g)=>x+g.rows.length,0)),0);
   $("#count").textContent = n;
   $("#lbl").textContent = n===0 ? "Aucun sous-lot saisi" : n+" sous-lot"+(n>1?"s":"")+" saisi"+(n>1?"s":"");
   $("#sendBar").disabled = $("#sendSheet").disabled = n===0;
 }
 function refresh(){ renderTabs(); if(current>=0) renderLot(); updateView(); updateDash(); refreshBar(); if($("#sheet").classList.contains("open")) renderRecap(); save(); }
 function renderRecap(){
-  const sel = selected();
-  $("#recap").innerHTML = sel.length ? sel.map(g=>`<div class="rl">LOT ${g.lot.name}</div>`+g.rows.map(r=>`<div class="ri"><span>${r.it[0]} — ${r.it[1]}<br><small style="color:var(--mut)">+${r.u} ${r.it[2]} · cumul ${r.b+r.u}/${int(r.it[4])} · RAR ${num(rar(r.it,r.b+r.u))}</small></span><span>${num(qr(r.it,r.b+r.u))}</span></div>`).join("")).join("") : `<div class="empty">Aucun sous-lot saisi.</div>`;
+  const html = PROJECTS.map(p=>withProject(p.id,()=>{
+    const sel=selected(); if(!sel.length) return "";
+    return `<div class="rl proj">${p.sheet} — ${p.subtitle}</div>`+sel.map(g=>`<div class="rl">LOT ${g.lot.name}</div>`+g.rows.map(r=>`<div class="ri"><span>${r.it[0]} — ${r.it[1]}<br><small style="color:var(--mut)">+${r.u} ${r.it[2]} · cumul ${r.b+r.u}/${int(nbOf(r.it))} · RAR ${num(rar(r.it,r.b+r.u))}</small></span><span>${num(qr(r.it,r.b+r.u))}</span></div>`).join("")).join("");
+  })).join("");
+  $("#recap").innerHTML = html || `<div class="empty">Aucun sous-lot saisi.</div>`;
 }
 
 /* ---------- Envoi du fichier Excel (WhatsApp / e-mail) ---------- */
-function xlsxName(d){ const s=x=>x.replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,""); return s(BRAND)+"_Avancement_"+s(SUBTITLE)+"_"+d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"_"+pad(d.getHours())+"h"+pad(d.getMinutes())+".xlsx"; }
+function xlsxName(d){ const s=x=>x.replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,""); return s(BRAND)+"_Avancement_"+PROJECTS.map(p=>p.sheet).join("_")+"_"+d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"_"+pad(d.getHours())+"h"+pad(d.getMinutes())+".xlsx"; }
 let toastT;
 function toast(t){ const el=$("#toast"); el.textContent=t; el.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove("show"),7000); }
-function commitPeriod(){   // les nouvelles unités rejoignent le cumul précédent, le compteur repart à zéro
-  for(const k in ur) base[k]=(base[k]||0)+ur[k];
-  ur={}; refresh();
+const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+function pendingTotal(){ return PROJECTS.reduce((a,p)=>a+withProject(p.id,()=>selected().length),0); }
+function openShare(){
+  if(!pendingTotal()) return;
+  $("#sheet").classList.remove("open");
+  $("#shNote").hidden = true;
+  $("#shSheet").classList.add("open"); $("#bg").classList.add("open");
 }
-async function sendFile(){
-  if(!selected().length) return;
-  const now = new Date();
-  const name = xlsxName(now), blob = buildXlsx(now);
-  const subject = BRAND+" — Avancement des travaux";
-  const text = `${COMPANY}\nAVANCEMENT DES TRAVAUX : ${SUBTITLE} — ${fmtDate(now)}\nFichier Excel en pièce jointe.`;
-  const done = ()=>{ sentAt = now; $("#sentDate").textContent = fmtDate(now); commitPeriod(); };   // date d'envoi + remise à zéro
-  let file=null; try{ file=new File([blob],name,{type:blob.type}); }catch(e){}
-  // Feuille de partage native du téléphone : la personne choisit l'application (WhatsApp, e-mail, Drive, etc.)
-  if(file && navigator.canShare && navigator.canShare({files:[file]})){
-    try{ await navigator.share({files:[file],title:subject,text}); done(); toast("Fichier partagé. Les unités réalisées sont remises à zéro et ajoutées au cumul précédent."); return; }
-    catch(e){ if(e && e.name==="AbortError") return; }
-  }
-  // Appareil sans partage de fichiers (certains ordinateurs) : téléchargement du fichier
-  download(blob,name);
-  done();
-  toast("Partage indisponible sur cet appareil : le fichier « "+name+" » a été téléchargé, joignez-le à votre message. Les unités réalisées sont remises à zéro et ajoutées au cumul précédent.");
+function finishSend(now){   // date d'envoi + les nouvelles unités rejoignent le cumul précédent (les deux projets)
+  PROJECTS.forEach(p=>withProject(p.id,()=>{ for(const k in ur) base[k]=(base[k]||0)+ur[k]; ur={}; sentAt=now; }));
+  $("#sentDate").textContent = fmtDate(now);
+  refresh();
+}
+function shareText(now){ return `${COMPANY}\nAVANCEMENT DES TRAVAUX — ${fmtDate(now)}\nFichier Excel en pièce jointe (feuilles ${PROJECTS.map(p=>p.sheet).join(" et ")}).`; }
+async function shareNative(){      // « Partager avec » : liste des applications du téléphone
+  const now=new Date(), name=xlsxName(now), blob=buildXlsx(now);
+  let file=null; try{ file=new File([blob],name,{type:XLSX_MIME}); }catch(e){}
+  if(!(file && navigator.canShare && navigator.canShare({files:[file]}))){ $("#shNote").hidden=false; return; }
+  try{
+    await navigator.share({files:[file],title:BRAND+" — Avancement des travaux",text:shareText(now)});
+    finishSend(now); closeSheet();
+    toast("Fichier partagé. Les unités réalisées sont remises à zéro et ajoutées au cumul précédent.");
+  }catch(e){ if(e && e.name==="AbortError") return; $("#shNote").hidden=false; }
+}
+function shareDownload(){
+  const now=new Date(), name=xlsxName(now);
+  download(buildXlsx(now),name);
+  finishSend(now); closeSheet();
+  toast("Fichier « "+name+" » enregistré. Joignez-le à votre message. Les unités réalisées sont remises à zéro et ajoutées au cumul précédent.");
 }
 
 /* ---------- Export Excel (.xlsx) sans bibliothèque ---------- */
@@ -379,7 +465,7 @@ function zipFiles(files){
 }
 const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const r2  = n => Math.round(n*100)/100;
-function buildXlsx(when){
+function sheetXml(when){
   const L = i => String.fromCharCode(65+i);
   const rows=[]; let rn=0;
   const S=(c,v,s)=>`<c r="${L(c)}${rn}" t="inlineStr" s="${s}"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
@@ -396,7 +482,7 @@ function buildXlsx(when){
     rn++; row([S(0,"LOT "+l.name,2),...[1,2,3,4,5,6,7,8,9].map(i=>S(i,"",2))]);
     l.items.forEach(it=>{
       const b=getB(it), u=getU(it), c=b+u; tm+=it[3]; tr+=qr(it,c);
-      rn++; row([S(0,it[0],3),S(1,it[1],3),S(2,it[2],3),N(3,it[3],4),N(4,it[4],5),N(5,b,5),N(6,u,5),N(7,c,5),N(8,r2(qr(it,c)),4),N(9,r2(rar(it,c)),4)]);
+      rn++; row([S(0,it[0],3),S(1,it[1],3),S(2,it[2],3),N(3,it[3],4),N(4,nbOf(it),5),N(5,b,5),N(6,u,5),N(7,c,5),N(8,r2(qr(it,c)),4),N(9,r2(rar(it,c)),4)]);
     });
   });
   rn+=2; row([S(1,"TOTAL",7),N(3,r2(tm),8),N(8,r2(tr),8),N(9,r2(Math.max(0,tm-tr)),8)]);
@@ -404,21 +490,27 @@ function buildXlsx(when){
   const widths=[9,58,10,18,14,14,14,16,20,18];
   const ns='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
   const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet ${ns}><sheetViews><sheetView workbookViewId="0"><pane ySplit="5" topLeftCell="A6" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows.join("")}</sheetData></worksheet>`;
+  return sheet;
+}
+function buildXlsx(when){
+  const ns='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
   const bd='<border><left style="thin"><color rgb="FFBBBBBB"/></left><right style="thin"><color rgb="FFBBBBBB"/></right><top style="thin"><color rgb="FFBBBBBB"/></top><bottom style="thin"><color rgb="FFBBBBBB"/></bottom><diagonal/></border>';
   const xf=(nf,f,fl,b,al)=>`<xf numFmtId="${nf}" fontId="${f}" fillId="${fl}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"${al?' applyAlignment="1"><alignment '+al+'/></xf>':'/>'}`;
   const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet ${ns}><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0E2B51"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFECD9BF"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${bd}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="10">${xf(0,0,0,0)}${xf(0,1,2,1,'horizontal="center" vertical="center" wrapText="1"')}${xf(0,2,3,1)}${xf(0,0,0,1,'vertical="center" wrapText="1"')}${xf(4,0,0,1)}${xf(1,0,0,1)}${xf(0,2,0,0)}${xf(0,2,3,1)}${xf(4,2,3,1)}${xf(10,2,3,1)}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
-  const wb=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook ${ns} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Avancement" sheetId="1" r:id="rId1"/></sheets></workbook>`;
   const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const wb=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook ${ns} xmlns:r="${rel}"><sheets>${PROJECTS.map((p,i)=>`<sheet name="${p.sheet}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets></workbook>`;
+  const n=PROJECTS.length;
   const files=[
-    ["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+    ["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${PROJECTS.map((p,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
     ["_rels/.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
     ["xl/workbook.xml",wb],
-    ["xl/_rels/workbook.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${rel}/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/_rels/workbook.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${PROJECTS.map((p,i)=>`<Relationship Id="rId${i+1}" Type="${rel}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")}<Relationship Id="rId${n+1}" Type="${rel}/styles" Target="styles.xml"/></Relationships>`],
     ["xl/styles.xml",styles],
-    ["xl/worksheets/sheet1.xml",sheet]
+    ...PROJECTS.map((p,i)=>["xl/worksheets/sheet"+(i+1)+".xml", withProject(p.id,()=>sheetXml(when))])
   ];
   return zipFiles(files);
 }
+
 function download(blob,name){
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name;
   document.body.appendChild(a); a.click();
@@ -427,7 +519,7 @@ function download(blob,name){
 function exportXlsx(){
   const nm=xlsxName(new Date());
   download(buildXlsx(new Date()),nm);
-  showMsg("Fichier « "+nm+" » exporté. Il contient le cumul (précédent + nouvelles unités). Importez-le la prochaine fois comme référence.");
+  showMsg("Fichier « "+nm+" » exporté (feuilles "+PROJECTS.map(p=>p.sheet).join(" et ")+"). Il contient le cumul (précédent + nouvelles unités). Importez-le la prochaine fois comme référence.");
 }
 
 /* ---------- Import d'un Excel de référence ---------- */
@@ -452,73 +544,104 @@ async function zipText(z,name){
   if(typeof DecompressionStream==="undefined") throw new Error("Navigateur trop ancien pour lire ce fichier.");
   return await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
 }
-async function readGrid(buf){
-  const z=await unzipRead(buf), dp=new DOMParser(), xml=s=>dp.parseFromString(s,"application/xml");
-  let target="worksheets/sheet1.xml";
-  const wb=await zipText(z,"xl/workbook.xml"), rels=await zipText(z,"xl/_rels/workbook.xml.rels");
-  if(wb&&rels){
-    const sh=xml(wb).getElementsByTagName("sheet")[0], rid=sh&&sh.getAttribute("r:id");
-    if(rid) Array.from(xml(rels).getElementsByTagName("Relationship")).forEach(r=>{ if(r.getAttribute("Id")===rid) target=r.getAttribute("Target").replace(/^\/?(xl\/)?/,""); });
-  }
-  const sheetTxt=await zipText(z,"xl/"+target);
-  if(!sheetTxt) throw new Error("Feuille de calcul introuvable.");
-  const sst=[], sstTxt=await zipText(z,"xl/sharedStrings.xml");
-  if(sstTxt) Array.from(xml(sstTxt).getElementsByTagName("si")).forEach(si=>sst.push(Array.from(si.getElementsByTagName("t")).map(t=>t.textContent).join("")));
+function parseSheet(doc,sst){
   const grid=[];
-  Array.from(xml(sheetTxt).getElementsByTagName("row")).forEach(r=>{
+  Array.from(doc.getElementsByTagName("row")).forEach(r=>{
     const arr=[];
     Array.from(r.getElementsByTagName("c")).forEach(c=>{
       let ci=0; for(const ch of (c.getAttribute("r")||"").replace(/[0-9]/g,"")) ci=ci*26+(ch.charCodeAt(0)-64);
       ci = ci>0 ? ci-1 : arr.length;
-      const t=c.getAttribute("t"), v=c.getElementsByTagName("v")[0]; let val="";
-      if(t==="inlineStr") val=Array.from(c.getElementsByTagName("t")).map(x=>x.textContent).join("");
-      else if(v){ const raw=v.textContent; val = t==="s" ? (sst[+raw]??"") : (t==="str"||t==="e"||t==="b") ? raw : parseFloat(raw); }
+      const tp=c.getAttribute("t"), v=c.getElementsByTagName("v")[0]; let val="";
+      if(tp==="inlineStr") val=Array.from(c.getElementsByTagName("t")).map(x=>x.textContent).join("");
+      else if(v){ const raw=v.textContent; val = tp==="s" ? (sst[+raw]??"") : (tp==="str"||tp==="e"||tp==="b") ? raw : parseFloat(raw); }
       arr[ci]=val;
     });
     grid.push(arr);
   });
   return grid;
 }
+async function readWorkbook(buf){   // -> [{name, grid}] pour chaque feuille
+  const z=await unzipRead(buf), dp=new DOMParser(), xml=s=>dp.parseFromString(s,"application/xml");
+  const wb=await zipText(z,"xl/workbook.xml"), rels=await zipText(z,"xl/_rels/workbook.xml.rels"), relMap={};
+  if(rels) Array.from(xml(rels).getElementsByTagName("Relationship")).forEach(r=>{ relMap[r.getAttribute("Id")]=r.getAttribute("Target").replace(/^\/?(xl\/)?/,""); });
+  let list=[];
+  if(wb) Array.from(xml(wb).getElementsByTagName("sheet")).forEach((s,i)=>list.push({name:s.getAttribute("name")||("Feuille"+(i+1)),path:relMap[s.getAttribute("r:id")]||("worksheets/sheet"+(i+1)+".xml")}));
+  if(!list.length) list=[{name:"Feuille1",path:"worksheets/sheet1.xml"}];
+  const sst=[], sstTxt=await zipText(z,"xl/sharedStrings.xml");
+  if(sstTxt) Array.from(xml(sstTxt).getElementsByTagName("si")).forEach(si=>sst.push(Array.from(si.getElementsByTagName("t")).map(t=>t.textContent).join("")));
+  const out=[];
+  for(const sh of list){ const txt=await zipText(z,"xl/"+sh.path); if(txt) out.push({name:sh.name,grid:parseSheet(xml(txt),sst)}); }
+  if(!out.length) throw new Error("Feuille de calcul introuvable.");
+  return out;
+}
 const norm = s => String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g," ").trim();
 const toNum = v => { if(typeof v==="number") return v; const s=String(v??"").replace(/\s/g,"").replace(",","."); const x=parseFloat(s); return isFinite(x)?x:NaN; };
-async function importXlsx(file){
-  let grid;
-  try{ grid = await readGrid(await file.arrayBuffer()); }
-  catch(err){ showMsg("Import impossible : "+err.message, true); return; }
-  let hi=-1, cN=0, cD=-1, cU=-1, cQ=-1;
+/* lit une feuille dans le contexte du projet courant ; ne modifie rien (retourne le résultat ou une erreur) */
+function parseGrid(grid){
+  let hi=-1, cN=0, cD=-1, cU=-1, cQ=-1, cNb=-1;
   for(let i=0;i<grid.length && hi<0;i++){
-    const r=grid[i]||[]; let d=-1,u=-1,q=-1,n=-1;
+    const r=grid[i]||[]; let d=-1,u=-1,q=-1,n=-1,nbc=-1;
     for(let j=0;j<r.length;j++){ const h=norm(r[j]); if(!h) continue;
       if(h.includes("DESIGNATION")) d=j;
       if(h.includes("UNITES REALISEES")) u=j;
       if(h.includes("QUANTITES REALISEES")) q=j;
+      if(h.includes("NOMBRE D UNITE")) nbc=j;
       if(h==="N") n=j; }
-    if(d>=0 && (u>=0||q>=0)){ hi=i; cD=d; cU=u; cQ=q; cN=n>=0?n:0; }
+    if(d>=0 && (u>=0||q>=0)){ hi=i; cD=d; cU=u; cQ=q; cNb=nbc; cN=n>=0?n:0; }
   }
-  if(hi<0){ showMsg("Import impossible : colonnes « Désignation » et « Unités réalisées » introuvables dans la première feuille.", true); return; }
+  if(hi<0) return {error:"colonnes « Désignation » et « Unités réalisées » introuvables."};
   const idx={}; LOTS.forEach(l=>l.items.forEach(it=>{ idx[norm(it[0])+"|"+norm(it[1])]=it; }));
-  const nb={}; let matched=0, derived=0, capped=0; const unmatched=[];
+  const nb={}, nvOv={}; let matched=0, derived=0, capped=0; const unmatched=[];
   for(let i=hi+1;i<grid.length;i++){
     const r=grid[i]||[], n=r[cN], d=r[cD];
     if(norm(n)==="" || norm(d)==="") continue;           // lignes de lot, totaux, vides
     const it=idx[norm(n)+"|"+norm(d)];
     if(!it){ unmatched.push(String(n).trim()+" "+String(d).trim()); continue; }
     matched++;
+    const nbf = cNb>=0 ? Math.round(toNum(r[cNb])) : NaN, nbE = nbf>0 ? nbf : it[4];   // it[4] = valeur du devis
+    if(nbE!==it[4]) nvOv[key(it)]=nbE;
     let u = cU>=0 ? toNum(r[cU]) : NaN;
-    if(!(u>0) && cQ>=0){ const q=toNum(r[cQ]); if(q>0){ u=Math.round(q/(it[3]/it[4])); derived++; } }
+    if(!(u>0) && cQ>=0){ const q=toNum(r[cQ]); if(q>0){ u=Math.round(q/(it[3]/nbE)); derived++; } }
     if(!(u>0)) continue;
-    u=Math.round(u); if(u>it[4]){ u=it[4]; capped++; }
+    u=Math.round(u); if(u>nbE){ u=nbE; capped++; }
     nb[key(it)]=u;
   }
-  if(!matched){ showMsg("Import impossible : aucun sous-lot du fichier ne correspond à ceux de la page (N° + désignation).", true); return; }
-  if(Object.keys(ur).length && !confirm("Les nouvelles saisies non validées seront remplacées par ce fichier de référence. Continuer ?")) return;
-  base=nb; ur={}; sentAt=null; $("#sentDate").textContent=""; ref={name:file.name,at:Date.now()};
+  if(!matched) return {error:"aucun sous-lot ne correspond à ceux de la page (N° + désignation)."};
+  return {nb,nvOv,matched,derived,capped,unmatched};
+}
+async function importXlsx(file){
+  let sheets;
+  try{ sheets = await readWorkbook(await file.arrayBuffer()); }
+  catch(err){ showMsg("Import impossible : "+err.message, true); return; }
+  // feuilles « LPA » et « PROM » -> projets correspondants ; sinon 1re feuille -> projet affiché
+  let targets=[]; let single=false;
+  PROJECTS.forEach(p=>{ const s=sheets.find(x=>norm(x.name)===norm(p.sheet)); if(s) targets.push({p,grid:s.grid}); });
+  if(!targets.length){ single=true; targets=[{p:PROJECTS.find(x=>x.id===projId),grid:sheets[0].grid}]; }
+  if(single){   // fichier à une seule feuille : vérifier qu'il s'agit bien du projet affiché
+    for(let i=0;i<Math.min(12,sheets[0].grid.length);i++) for(const cell of (sheets[0].grid[i]||[])){
+      const c=norm(cell);
+      if(c.startsWith("AVANCEMENT DES TRAVAUX")){
+        const bad=PROJECTS.find(p=>p.id!==projId && c.includes(norm(p.subtitle)));
+        if(bad && !c.includes(norm(SUBTITLE)) && !confirm("Ce fichier semble concerner « "+bad.subtitle+" », alors que le projet affiché est « "+SUBTITLE+" ». Importer quand même ?")) return;
+      }
+    }
+  }
+  const res = targets.map(x=>({p:x.p, r:withProject(x.p.id,()=>parseGrid(x.grid))}));
+  const ok=res.filter(x=>!x.r.error);
+  if(!ok.length){ showMsg("Import impossible : "+res.map(x=>x.p.sheet+" — "+x.r.error).join(" ; "), true); return; }
+  if(ok.some(x=>withProject(x.p.id,()=>Object.keys(ur).length>0)) && !confirm("Les nouvelles saisies non validées seront remplacées par ce fichier de référence. Continuer ?")) return;
+  ok.forEach(x=>withProject(x.p.id,()=>{ base=x.r.nb; nbOv=x.r.nvOv; ur={}; sentAt=null; ref={name:file.name,at:Date.now()}; }));
+  activate(projId,true);   // recharge l'affichage du projet courant
   refresh();
-  let m="Référence chargée : "+matched+" sous-lots reconnus, dont "+Object.keys(nb).length+" avec avancement.";
-  if(derived) m+="\n"+derived+" ligne(s) sans « unités réalisées » : unités déduites de la quantité réalisée.";
-  if(capped) m+="\n"+capped+" valeur(s) supérieure(s) au nombre d'unités : ramenée(s) au maximum.";
-  if(unmatched.length) m+="\n"+unmatched.length+" ligne(s) non reconnue(s) et ignorée(s) : "+unmatched.slice(0,5).join(" ; ")+(unmatched.length>5?" …":"");
-  showMsg(m, false);
+  const lines=res.map(x=>{
+    if(x.r.error) return x.p.sheet+" : ignorée ("+x.r.error+")";
+    let m=x.p.sheet+" : "+x.r.matched+" sous-lots reconnus, dont "+Object.keys(x.r.nb).length+" avec avancement.";
+    if(x.r.derived) m+=" "+x.r.derived+" ligne(s) déduite(s) de la quantité réalisée.";
+    if(x.r.capped) m+=" "+x.r.capped+" valeur(s) ramenée(s) au maximum.";
+    if(x.r.unmatched.length) m+=" "+x.r.unmatched.length+" ligne(s) non reconnue(s) : "+x.r.unmatched.slice(0,3).join(" ; ")+(x.r.unmatched.length>3?" …":"");
+    return m;
+  });
+  showMsg("Référence chargée.\n"+lines.join("\n"), false);
 }
 function showMsg(t,err){ const m=$("#dMsg"); if(!m) return; m.textContent=t; m.className="msg"+(err?" err":""); }
 
@@ -534,7 +657,9 @@ function stats(){
 }
 function initDash(){
   $("#dash").innerHTML = `
-    <div class="hero"><small>TABLEAU DE BORD</small><h2>${PROJECT}</h2><p>Entreprise : <b>${COMPANY}</b></p><p><b>${SUBTITLE}</b></p></div>
+    <div class="hero"><small>TABLEAU DE BORD</small><h2>${PROJECT}</h2><p>Entreprise : <b>${COMPANY}</b></p><p><b id="dSub"></b></p></div>
+    <small class="segcap">Projet affiché</small>
+    <div class="seg" role="tablist" aria-label="Projet affiché">${PROJECTS.map(p=>`<button class="segb" data-proj="${p.id}" role="tab">${p.short}</button>`).join("")}</div>
     <div class="kcard"><h3>Taux de réalisation global (cumul)</h3>
       <div class="donutwrap">
         <svg class="donut" viewBox="0 0 130 130" role="img" aria-label="Taux de réalisation global"><circle class="tr" cx="65" cy="65" r="52"/><circle class="pr" id="dArc" cx="65" cy="65" r="52" transform="rotate(-90 65 65)"/><text id="dPct" x="65" y="73" font-size="22" font-weight="800">0,0 %</text></svg>
@@ -544,7 +669,7 @@ function initDash(){
           <div><small>Quantité du marché</small><strong id="dMarche">0,00</strong></div>
         </div>
       </div>
-      <button class="cta" id="goLots">Accéder aux lots <span aria-hidden="true">→</span></button>
+      ${PROJECTS.map((p,i)=>`<button class="cta ${i?"alt":""}" data-go="${p.id}">${p.button} <span aria-hidden="true">→</span></button>`).join("")}
     </div>
     <div class="mini">
       <div class="k"><small>Sous-lots avancés</small><strong id="dSaisis">0</strong></div>
@@ -558,7 +683,7 @@ function initDash(){
     <div class="kcard"><h3>Référence et cumul</h3>
       <p class="note" id="dRef"></p>
       <div class="actions">
-        <button class="btn" id="bImport">⬆ Importer l'Excel de référence</button>
+        <button class="btn" id="bImport">⬆ Importer l'Excel de référence (feuilles LPA / PROM)</button>
         <button class="btn gold" id="bExport">⬇ Exporter l'Excel (cumul)</button>
         <button class="btn" id="bValid">✔ Valider la période (nouvelles unités → cumul)</button>
         <button class="btn warn" id="bReset">↺ Tout réinitialiser</button>
@@ -567,8 +692,6 @@ function initDash(){
       <p class="msg" id="dMsg"></p>
       <p class="note small">Sauvegarde automatique sur cet appareil. Seuls les fichiers Excel (.xlsx) sont lus ; un PDF ne peut pas être relu de façon fiable.</p>
     </div>`;
-  $("#goLots").onclick = ()=>{ current=lastLot; refresh(); window.scrollTo(0,0); };
-  $("#dash").addEventListener("click",e=>{ const b=e.target.closest(".row"); if(!b) return; current=lastLot=+b.dataset.lot; refresh(); window.scrollTo(0,0); });
   $("#bImport").onclick = ()=>$("#fileIn").click();
   $("#fileIn").onchange = async e=>{ const f=e.target.files[0]; if(f) await importXlsx(f); e.target.value=""; };
   $("#bExport").onclick = exportXlsx;
@@ -579,12 +702,20 @@ function initDash(){
     ur={}; sentAt=null; $("#sentDate").textContent=""; refresh(); showMsg("Période validée : le cumul a été mis à jour.");
   };
   $("#bReset").onclick = ()=>{
-    if(!confirm("Effacer la référence, le cumul et toutes les saisies de cet appareil ?")) return;
-    base={}; ur={}; ref=null; sentAt=null; $("#sentDate").textContent=""; refresh(); showMsg("Données réinitialisées.");
+    if(!confirm("Effacer la référence, le cumul et toutes les saisies du projet « "+SUBTITLE+" » sur cet appareil ?")) return;
+    base={}; ur={}; nbOv={}; ref=null; sentAt=null; $("#sentDate").textContent=""; refresh(); showMsg("Données réinitialisées.");
   };
 }
+function switchProject(id){ if(id!==projId){ activate(id); initDash(); } refresh(); }
+$("#dash").addEventListener("click",e=>{
+  const sg=e.target.closest(".segb"); if(sg){ switchProject(sg.dataset.proj); return; }
+  const go=e.target.closest("[data-go]"); if(go){ switchProject(go.dataset.go); current=lastLot; refresh(); window.scrollTo(0,0); return; }
+  const b=e.target.closest(".row"); if(!b) return; current=lastLot=+b.dataset.lot; refresh(); window.scrollTo(0,0);
+});
 function updateDash(){
   const s=stats();
+  $("#dSub").textContent = SUBTITLE;
+  document.querySelectorAll(".segb").forEach(b=>b.classList.toggle("on",b.dataset.proj===projId));
   $("#dArc").style.strokeDashoffset = 326.73*(1-Math.min(100,s.p)/100);
   $("#dPct").textContent = fmtPct(s.p);
   $("#dReal").textContent = num(s.r);
@@ -607,7 +738,7 @@ function updateView(){
 
 /* ---------- Événements ---------- */
 function openSheet(){ renderRecap(); $("#sheet").classList.add("open"); $("#bg").classList.add("open"); }
-function closeSheet(){ $("#sheet").classList.remove("open"); $("#bg").classList.remove("open"); }
+function closeSheet(){ $("#sheet").classList.remove("open"); $("#shSheet").classList.remove("open"); $("#bg").classList.remove("open"); }
 $("#tabs").addEventListener("click",e=>{
   const b=e.target.closest(".tab"); if(!b) return;
   current=+b.dataset.i; if(current>=0) lastLot=current;
@@ -616,19 +747,38 @@ $("#tabs").addEventListener("click",e=>{
 });
 $("#content").addEventListener("change",e=>{
   if(e.target.id==="sel"){ selIdx[current]=+e.target.value; renderLot(); }
-  else if(e.target.id==="uin"){ setU(LOTS[current].items[selIdx[current]],e.target.value); refresh(); }
+  else if(e.target.id==="nbin"){ const it=LOTS[current].items[selIdx[current]]; setNb(it,e.target.value); e.target.value=nbOf(it); updateCards(); updateDash(); save(); }
+  else if(e.target.id==="uin"){ const it=LOTS[current].items[selIdx[current]]; setU(it,e.target.value); e.target.value=getU(it); updateCards(); }
 });
+$("#content").addEventListener("input",e=>{
+  if(e.target.id==="nbin"){
+    const it=LOTS[current].items[selIdx[current]], v=Math.floor(Number(e.target.value));
+    if(v>=Math.max(1,getB(it)+getU(it)) && v<=99999){ setNb(it,v); updateCards(); updateDash(); save(); }
+    return;
+  }
+  if(e.target.id!=="uin") return;
+  const it=LOTS[current].items[selIdx[current]], mx=Math.max(0,nbOf(it)-getB(it));
+  setU(it,e.target.value);
+  if(e.target.value!=="" && Number(e.target.value)>mx) e.target.value=mx;   // plafonné au nombre d'unités restantes
+  updateCards(); renderTabs(); refreshBar(); updateDash(); save();
+});
+$("#content").addEventListener("focusin",e=>{ if(e.target.id==="uin"||e.target.id==="nbin") e.target.select(); });
 $("#content").addEventListener("click",e=>{
+  const it0=LOTS[current].items[selIdx[current]];
+  const nbb=e.target.closest("button[data-nb]");
+  if(nbb){ setNb(it0,nbOf(it0)+(nbb.dataset.nb==="+"?1:-1)); refresh(); return; }
+  if(e.target.closest("[data-nbreset]")){ delete nbOv[key(it0)]; refresh(); return; }
   const b=e.target.closest("button[data-a]"); if(!b) return;
   const it=LOTS[current].items[selIdx[current]], u=getU(it);
   setU(it,b.dataset.a==="+"?u+1:u-1); refresh();
 });
 $("#openCart").onclick=openSheet; $("#closeSheet").onclick=closeSheet; $("#bg").onclick=closeSheet;
 $("#clear").onclick=()=>{ if(confirm("Vider les nouvelles saisies de la période (le cumul précédent est conservé) ?")){ ur={}; refresh(); } };
-$("#sendBar").onclick=sendFile; $("#sendSheet").onclick=sendFile;
+$("#sendBar").onclick=openShare; $("#sendSheet").onclick=openShare;
+$("#shNative").onclick=shareNative; $("#shDl").onclick=shareDownload; $("#closeSh").onclick=closeSheet;
 
 load();
-if(sentAt) $("#sentDate").textContent = fmtDate(sentAt);
+activate(PROJECTS[0].id,true);
 initDash();
 refresh();
 </script>
